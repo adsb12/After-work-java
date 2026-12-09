@@ -1,0 +1,36 @@
+name: Windows release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build Java app
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory build/classes, build/input
+          javac --release 21 -encoding UTF-8 -d build/classes src/AfterWorkBunny.java
+          jar --create --file build/input/AfterWorkBunny.jar --main-class AfterWorkBunny -C build/classes .
+      - name: Create portable Windows ZIP
+        shell: pwsh
+        run: |
+          jpackage --type app-image --name AfterWorkBunny --input build/input --main-jar AfterWorkBunny.jar --main-class AfterWorkBunny --add-modules java.desktop,java.prefs --dest build/package
+          Compress-Archive -Path build/package/AfterWorkBunny -DestinationPath build/AfterWorkBunny-Windows-x64.zip
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" build/AfterWorkBunny-Windows-x64.zip --verify-tag --generate-notes
